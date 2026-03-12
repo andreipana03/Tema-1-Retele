@@ -25,15 +25,61 @@ class State:
                 del self.data[key]
                 return f"{key} removed"
             return "Key not found"
+        
+    def list_all(self):
+        with self.lock:
+            if not self.data:
+                return "No data"
+            items=[f"{k}={v}" for k,v in self.data.items()]
+            return "DATA|" + ",".join(items)
+        
+    def count(self):
+        with self.lock:
+            return f"COUNT|{len(self.data)}"    
+        
+    def clear(self):
+        with self.lock:
+            self.data.clear()  
+            return "all data deleted"
+
+    def update(self,key,value):
+        with self.lock:
+            if key in self.data:
+                self.data[key]=value
+                return "Data updated"
+            return "ERROR invalid key"
+
+    def pop(self,key):
+        with self.lock:
+            if key in self.data:
+                value=self.data.pop(key)
+                return f"DATA|{key}={value}"          
+            return "ERROR invalid key"
+    
+    
+
 
 state = State()
 
 def process_command(command):
     parts = command.split()
+    if not parts: 
+        return "ERROR No command"
+
+    cmd=parts[0].lower()
+    if cmd=="quit":
+        return "BYE"
+    if cmd=="list":
+        return state.list_all()
+    if cmd=="count":
+        return state.count()
+    if cmd=="clear":
+        return state.clear()
+    
     if len(parts) < 2:
         return "Invalid command format"
-
-    cmd, key = parts[0], parts[1]
+    
+    key=parts[1]
     
     if cmd == "add" and len(parts) > 2:
         return state.add(key, ' '.join(parts[2:]))
@@ -41,6 +87,10 @@ def process_command(command):
         return state.get(key)
     elif cmd == "remove" and len(parts) == 2:
         return state.remove(key)
+    elif cmd=="update" and len(parts)>2:
+        return state.update(key,' '.join(parts[2:]))
+    elif cmd=="pop" and len(parts)==2:
+        return state.pop(key)
     
     return "Invalid command"
 
@@ -57,6 +107,9 @@ def handle_client(client_socket):
                 
                 response_data = f"{len(response)} {response}".encode('utf-8')
                 client_socket.sendall(response_data)
+
+                if response == "BYE":
+                    break
 
             except Exception as e:
                 client_socket.sendall(f"Error: {str(e)}".encode('utf-8'))
